@@ -17,16 +17,36 @@ const db = mysql.createConnection({
 
 // ----- CRUD Empleados ----- //
 app.post("/create", (req, res) => {
-  const { nombre, edad, pais, cargo, anios } = req.body;
+  const {
+    nombre,
+    apaterno,
+    amaterno,
+    fechaNacimiento,
+    edad,
+    pais,
+    cargo,
+    anios
+  } = req.body;
 
-  console.log("BODY RECIBIDO:", req.body); // 👈 AQUÍ
+  console.log("BODY RECIBIDO:", req.body);
 
   db.query(
-    "INSERT INTO empleados(nombre,edad,pais,cargo,anios) VALUES(?,?,?,?,?)",
-    [nombre, edad, pais, cargo, anios],
+    `INSERT INTO empleados 
+     (nombre, apaterno, amaterno, fechaNacimiento, edad, pais, cargo, anios)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      nombre,
+      apaterno,
+      amaterno,
+      fechaNacimiento,
+      edad,
+      pais,
+      cargo,
+      anios
+    ],
     (err, result) => {
       if (err) {
-        console.log("ERROR MYSQL:", err); // 👈 Y AQUÍ
+        console.error("ERROR MYSQL:", err);
         return res.status(500).send({ msg: "Error en base de datos" });
       }
 
