@@ -1,84 +1,124 @@
-const express=require("express");
-const app=express();
+const express = require("express");
+const app = express();
 const mysql = require("mysql2");
-const cors=require("cors");
-app.use(cors());
+const cors = require("cors");
+const bcrypt = require("bcryptjs");
+
+
 app.use(express.json());
+app.use(cors());
 
-const db=mysql.createConnection({
-    host:"localhost",
-    user:"root",
-    password:"",
-    database:"empleados_crud"
+const db = mysql.createConnection({
+  host: "localhost",
+  user: "root",
+  password: "",
+  database: "empleados_crud",
 });
-//crear
-app.post("/create",(req,res)=>{
-    const nombre=req.body.nombre;
-    const edad=req.body.edad;
-    const pais=req.body.pais;
-    const cargo=req.body.cargo;
-    const anios=req.body.anios;
 
-    db.query('INSERT INTO empleados(nombre,edad,pais,cargo,anios) VALUES(?,?,?,?,?)',[nombre,edad,pais,cargo,anios],
-        (err,result)=>{
-            if(err){
-                console.log(err);
-            }else{
-                res.send("Empleado registrado con exito");
-            }
-        }
+// ----- CRUD Empleados ----- //
+app.post("/create", (req, res) => {
+  const { nombre, edad, pais, cargo, anios } = req.body;
+  db.query(
+    "INSERT INTO empleados(nombre,edad,pais,cargo,anios) VALUES(?,?,?,?,?)",
+    [nombre, edad, pais, cargo, anios],
+    (err, result) => {
+      if (err) return res.status(500).send({ msg: err });
+      res.send({ msg: "Empleado registrado con éxito" });
+    }
+  );
+});
+
+app.get("/empleados", (req, res) => {
+  db.query("SELECT * FROM empleados", (err, result) => {
+    if (err) return res.status(500).send({ msg: err });
+    res.send(result);
+  });
+});
+
+app.put("/update", (req, res) => {
+  const { id, nombre, edad, pais, cargo, anios } = req.body;
+  db.query(
+    "UPDATE empleados SET nombre=?,edad=?,pais=?,cargo=?,anios=? WHERE id=?",
+    [nombre, edad, pais, cargo, anios, id],
+    (err, result) => {
+      if (err) return res.status(500).send({ msg: err });
+      res.send({ msg: "Empleado actualizado con éxito" });
+    }
+  );
+});
+
+app.delete("/delete/:id", (req, res) => {
+  const id = req.params.id;
+  db.query("DELETE FROM empleados WHERE id=?", [id], (err, result) => {
+    if (err) return res.status(500).send({ msg: err });
+    res.send({ msg: "Empleado eliminado con éxito" });
+  });
+});
+
+// ----- Registro de usuarios ----- //
+app.post("/register", async (req, res) => {
+  const { username, password, rol } = req.body;
+  if (!username || !password || !rol)
+    return res.status(400).send({ msg: "Usuario, contraseña y rol son obligatorios" });
+
+  try {
+    const hashed = await bcrypt.hash(password, 10);
+    db.query(
+      "INSERT INTO usuarios(username, password, rol) VALUES(?, ?, ?)",
+      [username, hashed, rol],
+      (err, result) => {
+        if (err) return res.status(500).send({ msg: "Usuario ya existe o error en la base" });
+        res.send({ msg: "Usuario registrado con éxito" });
+      }
     );
-});
-//listar
-app.get("/empleados",(req,res)=>{
-        db.query('SELECT * FROM empleados',
-        (err,result)=>{
-            if(err){
-                console.log(err);
-            }else{
-                res.send(result);
-            }
-        }
-    );
+  } catch (error) {
+    res.status(500).send({ msg: "Error en el servidor" });
+  }
 });
 
-//Actualizar
-app.put("/update",(req,res)=>{
-    const id=req.body.id;
-    const nombre=req.body.nombre;
-    const edad=req.body.edad;
-    const pais=req.body.pais;
-    const cargo=req.body.cargo;
-    const anios=req.body.anios;
+// ----- Login de usuarios ----- //
+app.post("/login", (req, res) => {
+  const { username, password } = req.body;
 
-    db.query('UPDATE empleados SET nombre=?,edad=?,pais=?,cargo=?,anios=? WHERE id=?',[nombre,edad,pais,cargo,anios,id],
-        (err,result)=>{
-            if(err){
-                console.log(err);
-            }else{
-                res.send(result);
-            }
-        }
-    );
+  if (!username || !password)
+    return res.status(400).send({ msg: "Usuario y contraseña son obligatorios" });
+
+  db.query(
+    "SELECT * FROM usuarios WHERE username=?",
+    [username],
+    async (err, result) => {
+      if (err)
+        return res.status(500).send({ msg: "Error en el servidor" });
+
+      if (result.length === 0)
+        return res.status(400).send({ msg: "Usuario no encontrado" });
+
+      const user = result[0];
+
+      const match = await bcrypt.compare(password, user.password);
+      if (!match)
+        return res.status(400).send({ msg: "Contraseña incorrecta" });
+
+      // 🔥 AQUÍ ESTÁ LA CLAVE
+      res.send({
+        msg: "Login exitoso",
+        rol: user.rol,
+        username: user.username,
+      });
+    }
+  );
 });
 
-//eliminar
-app.delete("/delete/:id",(req,res)=>{
-    const id=req.params.id;
- 
-
-    db.query('DELETE FROM empleados WHERE id=?',[id],
-        (err,result)=>{
-            if(err){
-                console.log(err);
-            }else{
-                res.send(result);
-            }
-        }
-    );
+// Listar todos los usuarios
+app.get("/usuarios", (req, res) => {
+  db.query("SELECT id, username, rol FROM usuarios", (err, result) => {
+    if (err) return res.status(500).send({ msg: "Error al obtener usuarios" });
+    res.send(result);
+  });
 });
 
 
-app.listen(3001,()=>{
-    console.log("Corriendoooooo")
-})
+
+app.listen(3001, () => {
+  console.log("Servidor corriendo en http://localhost:3001");
+});
