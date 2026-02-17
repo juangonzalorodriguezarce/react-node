@@ -18,11 +18,18 @@ const db = mysql.createConnection({
 // ----- CRUD Empleados ----- //
 app.post("/create", (req, res) => {
   const { nombre, edad, pais, cargo, anios } = req.body;
+
+  console.log("BODY RECIBIDO:", req.body); // 👈 AQUÍ
+
   db.query(
     "INSERT INTO empleados(nombre,edad,pais,cargo,anios) VALUES(?,?,?,?,?)",
     [nombre, edad, pais, cargo, anios],
     (err, result) => {
-      if (err) return res.status(500).send({ msg: err });
+      if (err) {
+        console.log("ERROR MYSQL:", err); // 👈 Y AQUÍ
+        return res.status(500).send({ msg: "Error en base de datos" });
+      }
+
       res.send({ msg: "Empleado registrado con éxito" });
     }
   );
@@ -103,8 +110,10 @@ app.post("/login", (req, res) => {
       res.send({
         msg: "Login exitoso",
         rol: user.rol,
-        username: user.username,
-      });
+        username: user.username,       
+      }
+      
+    );
     }
   );
 });
